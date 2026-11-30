@@ -8,10 +8,44 @@ export const GENRES = { fantasy: { label: "Fantasy", ...fantasy }, scifi: { labe
 import { KITS } from "./kits.js";
 let P = GENRES.fantasy, G = "fantasy";
 // a system kit (D&D 5e, Call of Cthulhu) lays its own names and tables over the genre's
-export function setGenre(g, sys) {
+export function setGenre(g, sys, custom) {
   G = GENRES[g] ? g : "fantasy";
   const base = GENRES[G], k = KITS[sys]?.forge;
   P = k ? { ...base, ...k, label: base.label, T: { ...base.T, ...k.T } } : base;
+  if (custom) P = withCampaignForge(P, custom);
+}
+// a campaign can bring its own Forge as plain data (campaign.forge): name lists by origin, place names by type,
+// any of the genre's tables, and loot and encounter words. Whatever it leaves out comes from the genre or system.
+function withCampaignForge(base, x) {
+  const Q = { ...base, T: { ...base.T, ...(x.T || {}) } };
+  if (x.T?.objective) Q.T.objective = x.T.objective.map(s => typeof s === "string" ? w => cap(s.replace(/\{(\w+)\}/g, (m, k) => k === "place" ? w.place : Array.isArray(w[k]) ? pick(w[k]) : m)) : s);
+  if (x.names && Object.keys(x.names).length) {
+    Q.NAMES = x.names;
+    Q.GENDERS = x.genders || { f: "Feminine", m: "Masculine", n: "Either" };
+    Q.makeName = (anc, g) => {
+      const t = x.names[anc] || pick(Object.values(x.names)), any = [...(t.f || []), ...(t.m || [])];
+      const first = pick((g === "f" || g === "m") && t[g]?.length ? t[g] : any);
+      return t.last?.length ? `${first} ${pick(t.last)}` : first;
+    };
+  }
+  if (x.places && Object.keys(x.places).length) {
+    const all = () => Object.values(x.places).flatMap(v => v.names || []);
+    Q.PLACE_TYPES = Object.fromEntries(Object.entries(x.places).map(([k, v]) => [k, v.label || k]));
+    Q.placeName = type => pick(x.places[type]?.names?.length ? x.places[type].names : all());
+    Q.missionPlace = () => pick(all());
+  }
+  // items as [name, what it does, rarity?]; the genre's looks, quirks and histories still dress them up
+  if (x.items?.length) Q.ITEM = { ...base.ITEM, types: { any: x.itemLabel || "Item" }, pool: ["any"],
+    init: () => { const it = pick(x.items); return { type: "any", it, base: it[0], rarity: it[2] || undefined }; },
+    title: c => c.it[0], sub: (c, f) => `${f.rarity}`, power: c => c.it[1],
+    ...(x.itemRarity ? { rarity: x.itemRarity, value: x.itemValue || base.ITEM.value } : {}),
+    ...(x.itemLook ? { look: x.itemLook } : {}), ...(x.itemQuirk ? { quirk: x.itemQuirk } : {}), ...(x.itemHistory ? { history: x.itemHistory } : {}) };
+  if (x.missionTitle) Q.missionTitle = () => `${pick(Q.T.misA)} ${pick(Q.T.misN)}`;
+  if (x.lootTitles?.length) Q.lootTitles = x.lootTitles;
+  if (x.extra) { const b = base.EXTRA || EXTRA[G] || EXTRA.fantasy; Q.EXTRA = { ...b, ...x.extra, coin: x.extra.unit ? n => `${n} ${x.extra.unit}` : b.coin }; }
+  if (x.labels) Q.LABELS = { ...base.LABELS, ...x.labels };
+  if (x.diff) Q.DIFF = { ...base.DIFF, ...x.diff };
+  return Q;
 }
 export const genre = () => P;
 // compatibility exports used by the quick-name box
@@ -52,7 +86,7 @@ export const GEN = {
     label: "Mission", noteCat: "Quests",
     get opts() { return { diff: { label: P.LABELS.foes, choices: { any: "Any", ...P.DIFF } } }; },
     init(o) { return { genre: P.label, diff: o.diff === "any" ? pick(["easy", "standard", "standard", "hard", "deadly"]) : o.diff }; },
-    title: () => `The ${pick(T().misA)} ${pick(T().misN)}`,
+    title: () => P.missionTitle ? P.missionTitle() : `The ${pick(T().misA)} ${pick(T().misN)}`,
     sub: c => P.DIFF[c.diff] + " job",
     fields: {
       patron: ["Patron", () => `${P.makeName(pick(Object.keys(P.NAMES)))}, ${pick(T().patronRole)}`],
@@ -101,7 +135,7 @@ GEN.loot = {
   label: "Loot", noteCat: "Items",
   get opts() { return { diff: { label: P.LABELS.foes, choices: { any: "Any", ...P.DIFF } } }; },
   init(o) { return { genre: P.label, diff: o.diff === "any" ? pick(["easy", "standard", "standard", "hard", "deadly"]) : o.diff }; },
-  title: c => pick(["A hidden stash", "The haul", "Spoils", "What they left behind", "A lucky find", "The cache"]),
+  title: c => pick(P.lootTitles || ["A hidden stash", "The haul", "Spoils", "What they left behind", "A lucky find", "The cache"]),
   sub: c => `${P.DIFF[c.diff]} hoard`,
   fields: {
     coin: ["Coin", c => X().coin((rnd(20) + 5) * MULT[c.diff])],
@@ -114,8 +148,8 @@ GEN.loot = {
 GEN.encounter = {
   label: "Encounter", noteCat: "Quests",
   get opts() { return { diff: { label: P.LABELS.foes, choices: { any: "Any", ...P.DIFF } } }; },
-  init(o) { const diff = o.diff === "any" ? pick(["easy", "standard", "standard", "hard", "deadly"]) : o.diff; const x = bestiaryPick(diff); return { genre: P.label, diff, creature: x?.id || null, cname: x?.name || null }; },
-  title: c => cap(c.cname ? `${c.cname}${{ easy: "", standard: "s", hard: " pack", deadly: " horde" }[c.diff] && c.diff !== "easy" ? " ×" + ({ standard: 2 + rnd(2), hard: 3 + rnd(3), deadly: 5 + rnd(4) }[c.diff]) : ""}` : pick(X().fallback)),
+  init(o) { const diff = o.diff === "any" ? pick(["easy", "standard", "standard", "hard", "deadly"]) : o.diff; const x = bestiaryPick(diff); return { genre: P.label, diff, creature: x?.id || null, cname: x?.name || null, unique: !!x?.unique }; },
+  title: c => cap(c.cname ? `${c.cname}${!c.unique && { easy: "", standard: "s", hard: " pack", deadly: " horde" }[c.diff] && c.diff !== "easy" ? " ×" + ({ standard: 2 + rnd(2), hard: 3 + rnd(3), deadly: 5 + rnd(4) }[c.diff]) : ""}` : pick(X().fallback)),
   sub: c => `${P.DIFF[c.diff]} encounter${c.cname ? " · from your bestiary" : ""}`,
   fields: {
     doing: ["Doing", () => cap(pick(X().activity))],

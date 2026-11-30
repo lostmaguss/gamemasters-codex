@@ -919,6 +919,10 @@ const TR = {
 };
 // strings with numbers or names inside them; the function gets the regex groups and the dictionary lookup
 const PATTERNS = [
+  [/^(.+) job$/, (m, tr) => `${tr(m[1]) || m[1]} görev`],
+  [/^(.+) hoard$/, (m, tr) => `${tr(m[1]) || m[1]} hazine`],
+  [/^(.+) encounter · from your bestiary$/, (m, tr) => `${tr(m[1]) || m[1]} karşılaşma · canavar kitabından`],
+  [/^(.+) encounter$/, (m, tr) => `${tr(m[1]) || m[1]} karşılaşma`],
   [/^(.+) \(this campaign\)$/, m => `${m[1]} (bu kampanya)`],
   [/^Session (\d+)$/, m => `${m[1]}. oturum`],
   [/^Round (\d+)$/, m => `${m[1]}. tur`],

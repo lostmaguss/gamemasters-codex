@@ -42,7 +42,7 @@ import { starterTables } from "./store.js";
 import { kitFor, ownStarters, addSystemTables } from "./kits.js";
 
 export function applyGenre(c = C()) {
-  setGenre(c.genre || "fantasy", c.system); setLang(c.playerLang || "en");
+  setGenre(c.genre || "fantasy", c.system, c.forge); setLang(c.playerLang || "en");
   const look = lookFor(c);
   if (look === "lantern") delete document.documentElement.dataset.look; else document.documentElement.dataset.look = look;
   ls.set("look", look);
