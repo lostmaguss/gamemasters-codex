@@ -3,6 +3,7 @@ import { draggable, dropZone } from "./dnd.js";
 // Combat tracker: initiative, HP, conditions with round timers. The turn order shows on the stream window.
 import { t } from "./i18n.js";
 import { rate, meterHTML, creatureDPR } from "./difficulty.js";
+import { combatActions, bindCombatActions } from "./actions.js";
 import { $, $$, esc, h, icon, toast, uid, ls, debounce, rnd } from "./util.js";
 import { C, save } from "./store.js";
 import { Stage } from "./bridge.js";
@@ -103,6 +104,8 @@ export function createCombat(el, App) {
   const log = combatLog;
   const changed = (full = true) => { combatChanged(); if (full) render(); };
 
+  // the acting player character's attacks and spells, one click each
+  const pcActs = x => { const m = x?.kind === "pc" && C().party.find(p => p.id === x.ref); return m ? combatActions(m) : ""; };
   function renderHead() {
     const b = cb(), box = $("#cbHead", el), cur = b.list[b.turn];
     box.innerHTML = b.active
@@ -114,11 +117,12 @@ export function createCombat(el, App) {
          <label class="toggle"><input type="checkbox" id="cbStream" ${b.showOnStream ? "checked" : ""}> Turn order on stream</label>
          <label class="toggle"><input type="checkbox" id="cbSkip" ${b.autoSkip ? "checked" : ""}> Skip downed foes</label>
          <button class="btn icon" id="cbPost" title="Post the turn order to Discord">${icon("discord")}</button>
-         <button class="btn" id="cbEnd">End combat</button>`
+         <button class="btn" id="cbEnd">End combat</button>${pcActs(cur)}`
       : `<div><div class="eyebrow">Combat</div><h2>${b.list.length ? "Ready to fight" : "No fight yet"}</h2></div>${threat(b)}<div style="flex:1"></div>
          ${C().party.length ? `<label class="toggle" title="Roll the players' initiative from a sheet stat"><input type="checkbox" id="cbPcRoll" ${b.pcStat ? "checked" : ""}> Roll for players with</label><select id="cbPcStat" style="width:auto;height:32px" ${b.pcStat ? "" : "disabled"}>${(C().sheet?.stats || ["Agility"]).map(x => `<option ${x === b.pcStat ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>` : ""}
          <button class="btn" id="cbRollAll">${icon("dice")} Roll initiative</button>
          <button class="btn primary roll-btn" id="cbStart" ${b.list.length ? "" : "disabled"}>Start combat</button>`;
+    const pc = cur?.kind === "pc" && C().party.find(p => p.id === cur.ref); if (b.active && pc) bindCombatActions(box, pc, App);
     $("#cbNext", box)?.addEventListener("click", () => next(1));
     $("#cbPrev", box)?.addEventListener("click", () => next(-1));
     $("#cbStream", box)?.addEventListener("change", e => { b.showOnStream = e.target.checked; changed(false); });

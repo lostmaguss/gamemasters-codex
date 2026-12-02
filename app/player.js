@@ -64,6 +64,9 @@ function rolled(label) { showResult({ label, total: "…", note: t("Rolling on t
 // ---- views ----
 // live updates redraw the screen; keep what the player is typing
 const drafts = {};
+let adv = 0; const open = new Set();
+// advantage on a single-d20 roll: 1d20 -> 2d20kh1 (roll-under games keep the lower die)
+const advExpr = (e, A) => adv && A?.adv && /^\s*1d20(?!\d)/i.test(e) ? e.replace(/^\s*1d20/i, "2d20" + ((adv > 0) !== !!A.under ? "kh1" : "kl1")) : e;
 function render() {
   const keep = $$("#main input[id], #main textarea[id]").map(i => (drafts[i.id] = i.value, i)).find(i => i === document.activeElement);
   const sel = keep ? [keep.id, keep.selectionStart, keep.selectionEnd] : null;
@@ -116,14 +119,29 @@ function tableView(P, m) {
   if (!out.length) out.push(`<div class="empty-p">${t("Nothing on the table right now.")}<br>${t("Handouts, the map, turn order and votes show up here.")}</div>`);
   return out.join("");
 }
+const advSeg = () => `<div class="advseg">${[[-1, t("Disadvantage")], [0, t("Normal")], [1, t("Advantage")]].map(([v, n]) => `<button data-adv="${v}" class="${adv === v ? "on" : ""}">${n}</button>`).join("")}</div>`;
+const pips = (n, used, attr) => `<span class="pips">${Array.from({ length: n }, (_, i) => `<button class="pip ${i < used ? "used" : ""}" ${attr} data-i="${i}" data-used="${used}"></button>`).join("")}</span>`;
+const ord = n => n + ({ 1: "st", 2: "nd", 3: "rd" }[n] || "th");
+// a little Markdown for spell text: dice become roll buttons
+const mini = (s, label) => esc(s).replace(/`([^`]+)`/g, (m, x) => /^\d*d(\d+|F|%)/i.test(x) ? `<button class="chip" data-roll="${esc(x)}" data-label="${esc(label)}">${x}</button>` : `<code>${x}</code>`);
+function actsView(m) {
+  const A = m.acts; if (!A || (!A.items.length && !A.slots?.length)) return "";
+  const slots = A.slots?.length ? `<div class="card"><div class="eyebrow" style="margin-bottom:8px">${t("Spell slots")}</div><div class="slotrow">${A.slots.map(s => `<span><b>${ord(s.lv)}</b>${pips(s.max, s.used, `data-slot="${s.lv}"`)}</span>`).join("")}</div></div>` : "";
+  return slots + A.tabs.map(tab => `<div class="card"><div class="eyebrow" style="margin-bottom:8px">${esc(tab)}</div><ul class="acts">${A.items.filter(x => x.tab === tab).map(x => `<li>
+    <div class="ah"><button class="an" ${x.text ? `data-open="${esc(x.id)}"` : ""}>${esc(x.name)}${x.text ? ` <span class="more">${open.has(x.id) ? "▾" : "▸"}</span>` : ""}</button>${x.uses ? pips(x.uses.max, x.uses.used, `data-use="${esc(x.id)}"`) : ""}</div>
+    ${x.sub ? `<div class="as">${esc(x.sub)}</div>` : ""}
+    ${x.rolls.length ? `<div class="ar">${x.rolls.map(r => `<button class="chip big" data-roll="${esc(r.expr)}" data-label="${esc(r.label)}">${esc(r.text)}</button>`).join("")}</div>` : ""}
+    ${x.text && open.has(x.id) ? `<div class="txt atext">${mini(x.text, x.name)}</div>` : ""}</li>`).join("")}</ul></div>`).join("");
+}
 function meView(P, m) {
   return `<div class="card" style="--mc:${esc(m.color)}"><div class="me-h"><i style="${m.portrait ? `background-image:url(${esc(m.portrait)})` : ""}">${m.portrait ? "" : esc(m.name[0])}</i><div><b>${esc(m.name)}</b><span>${esc(m.role)}</span></div></div>
     ${m.res.map(r => { const cur = Number(r.cur), max = Number(r.max), pct = max ? Math.max(0, Math.min(100, cur / max * 100)) : 0;
       return `<div class="res"><div class="rh"><span>${esc(r.name)}</span><span>${esc(r.cur === "" ? "?" : r.cur)} / ${esc(r.max === "" ? "?" : r.max)}</span></div><div class="bar"><i style="width:${pct}%"></i></div>${P.hpEdit ? `<div class="rb">${[-5, -1, 1, 5].map(d => `<button data-hp="${esc(r.name)}" data-d="${d}">${d > 0 ? "+" : "−"}${Math.abs(d)}</button>`).join("")}</div>` : ""}</div>`; }).join("")}
     ${m.conds.length ? `<div class="conds" style="margin-top:12px">${m.conds.map(c => `<span>${esc(c)}</span>`).join("")}</div>` : ""}</div>
-    <div class="card"><div class="eyebrow" style="margin-bottom:10px">${t("Tap a stat to roll it on the table")}</div>
+    <div class="card"><div class="eyebrow" style="margin-bottom:10px">${t("Tap a stat to roll it on the table")}</div>${m.acts?.adv ? advSeg() : ""}
       <div class="stats">${m.stats.map(s => `<button data-stat="${esc(s.name)}"><small>${esc(s.name)}</small><b>${esc(s.value === "" ? "–" : s.value)}${s.max !== "" && s.max != null ? `<em class="smax">/${esc(s.max)}</em>` : ""}</b></button>`).join("")}</div>
       <div class="rollrow"><input id="expr" placeholder="2d6+1" inputmode="text" autocomplete="off" spellcheck="false"><button class="btn primary big" id="rollGo">${t("Roll")}</button></div></div>
+    ${actsView(m)}
     ${m.slots ? `<div class="card"><div class="eyebrow" style="margin-bottom:8px">${t("Inventory")} · ${m.slots.filter(x => x.kind !== "empty").length}/${m.slots.length}</div><ol class="pslots">${m.slots.map(x => `<li class="${esc(x.kind)}"><span>${x.i}</span>${x.kind === "fatigue" ? `<b>${t("Fatigue")}</b>` : x.kind === "cont" ? `<i>↳ ${esc(x.text)}</i>` : esc(x.text) || "–"}</li>`).join("")}</ol></div>` : ""}
     ${m.text.map(x => `<div class="card"><div class="eyebrow" style="margin-bottom:6px">${esc(x.name)}</div><div class="txt">${esc(x.body)}</div></div>`).join("")}`;
 }
@@ -148,7 +166,14 @@ function bind(main, P, m) {
   $("#jAdd", main)?.addEventListener("click", () => { const t = $("#jText", main); if (t.value.trim()) { jPost({ op: "add", text: t.value }); t.value = ""; drafts.jText = ""; navigator.vibrate?.(30); } });
   $$("[data-je]", main).forEach(b => b.onclick = () => { if (confirm(t("Delete this entry?"))) jPost({ op: "del", id: b.dataset.je }); });
   $$("[data-vote]", main).forEach(b => b.onclick = () => { post({ type: "vote", pollId: P.poll.id, idx: +b.dataset.vote }); navigator.vibrate?.(30); });
-  $$("[data-stat]", main).forEach(b => b.onclick = () => { post({ type: "check", stat: b.dataset.stat }); rolled(b.dataset.stat); });
+  const me = P.party?.find(x => x.id === S.me), A = me?.acts;
+  const usedAdv = () => { if (adv) { adv = 0; render(); } };
+  $$("[data-stat]", main).forEach(b => b.onclick = () => { post({ type: "check", stat: b.dataset.stat, adv: A?.adv ? adv : 0 }); rolled(b.dataset.stat); if (A?.adv && /^\s*1d20/i.test(P.statRoll || "1d20")) usedAdv(); });
+  $$("[data-adv]", main).forEach(b => b.onclick = () => { adv = +b.dataset.adv; render(); });
+  $$("[data-roll]", main).forEach(b => b.onclick = () => { const e = advExpr(b.dataset.roll, A); post({ type: "roll", expr: e, label: b.dataset.label + (e !== b.dataset.roll ? (adv > 0 ? " (advantage)" : " (disadvantage)") : "") }); rolled(b.dataset.label); navigator.vibrate?.(30); if (e !== b.dataset.roll) usedAdv(); });
+  $$("[data-open]", main).forEach(b => b.onclick = () => { const k = b.dataset.open; open.has(k) ? open.delete(k) : open.add(k); render(); });
+  $$("[data-use]", main).forEach(b => b.onclick = () => { post({ type: "use", act: b.dataset.use, d: +b.dataset.i < +b.dataset.used ? -1 : 1 }); navigator.vibrate?.(20); });
+  $$("[data-slot]", main).forEach(b => b.onclick = () => { post({ type: "slot", lv: +b.dataset.slot, d: +b.dataset.i < +b.dataset.used ? -1 : 1 }); navigator.vibrate?.(20); });
   $$("[data-hp]", main).forEach(b => b.onclick = () => { post({ type: "hp", res: b.dataset.hp, delta: +b.dataset.d }); navigator.vibrate?.(20); });
   const go = () => { const v = $("#expr", main).value.trim(); if (!v) return; post({ type: "roll", expr: v }); rolled(v); };
   $("#rollGo", main)?.addEventListener("click", go);

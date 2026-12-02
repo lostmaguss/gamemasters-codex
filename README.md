@@ -127,7 +127,7 @@ Open the **stream window** and share it in Discord (or load the overlays in OBS)
 
 ## Players' phones
 
-Turn on the **table link** and players scan a QR code. Each picks their character and gets their sheet, handouts, the map, turn order and votes on their phone. **Tapping a stat rolls the dice on your table**, and whispers land in their private *Secrets* tab. Works at the table on your Wi-Fi, or **from anywhere** over a secure Cloudflare link for your Discord players. No app to install.
+Turn on the **table link** and players scan a QR code. Each picks their character and gets their sheet, handouts, the map, turn order and votes on their phone. **Tapping a stat, an attack or a spell rolls the dice on your table**, and whispers land in their private *Secrets* tab. Works at the table on your Wi-Fi, or **from anywhere** over a secure Cloudflare link for your Discord players. No app to install.
 
 <img src="docs/media/phones.jpg" alt="Player phones and the table link QR code" width="100%">
 
@@ -147,7 +147,7 @@ Turn on the **table link** and players scan a QR code. Each picks their characte
 <td valign="top"><img src="docs/media/codex.jpg" alt="Codex wiki"><br><b>Codex.</b> A wiki of your world with <code>[[links]]</code>, backlinks, templates and pictures. Write <code>`2d6`</code> and it becomes a roll button.</td>
 </tr>
 <tr>
-<td valign="top"><img src="docs/media/party.jpg" alt="Party sheets"><br><b>Party.</b> Character sheets shaped like <i>your</i> system, one-click stat rolls, and a shared stash for money and loot.</td>
+<td valign="top"><img src="docs/media/party.jpg" alt="Party sheets"><br><b>Party.</b> Character sheets shaped like <i>your</i> system, one-click stat rolls, attacks, abilities and spells whose dice are roll buttons (type <code>Waraxe +5, 2d8+3</code> or link a spell from the Codex), advantage, uses and spell slots, and a shared stash for money and loot.</td>
 <td valign="top"><img src="docs/media/live.jpg" alt="Live session"><br><b>Live.</b> Soundboard, soundscapes, handouts, tonight's secrets, monster HP and an improv kit for when players go off-script.</td>
 </tr>
 <tr>

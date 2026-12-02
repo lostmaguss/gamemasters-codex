@@ -2,6 +2,10 @@
 // The GM's own screens have their own language setting (deski18n.js). Add a language by adding a dictionary below.
 const TR = {
   // phone
+  "Disadvantage": "Dezavantaj",
+  "Normal": "Normal",
+  "Advantage": "Avantaj",
+  "Spell slots": "Büyü yuvaları",
   "At the table": "Masada",
   "Connecting to the table…": "Masaya bağlanılıyor…",
   "Who are you?": "Sen kimsin?",

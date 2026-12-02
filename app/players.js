@@ -5,6 +5,7 @@ import { C, S, save, onSaved } from "./store.js";
 import { parseRoll, breakdown, critLabel, shownTotal } from "./roll.js";
 import { t, getLang } from "./i18n.js";
 import { sheetLayout, slotCells } from "./party.js";
+import { phoneActions, phoneUse, withAdv } from "./actions.js";
 import { stashSummary } from "./stash.js";
 import { pollCounts } from "./poll.js";
 
@@ -17,13 +18,14 @@ const LOOK_OF = { fantasy: "lantern", scifi: "void", cyberpunk: "neon" };
 function state() {
   const c = C(), L = sheetLayout(c), p = c.ui.poll, cb = c.combat;
   return {
-    campaign: c.name, lang: getLang(), look: !c.look || c.look === "auto" ? LOOK_OF[c.genre || "fantasy"] : c.look, hpEdit: prefs().hp !== false,
+    campaign: c.name, lang: getLang(), statRoll: L.roll || "1d20+{value}", look: !c.look || c.look === "auto" ? LOOK_OF[c.genre || "fantasy"] : c.look, hpEdit: prefs().hp !== false,
     party: c.party.map(m => ({
       id: m.id, name: m.character || m.player || "?", player: m.player || "", role: m.role || "", color: m.color, portrait: m.portrait || null,
       res: L.resources.map(n => ({ name: n, cur: m.res?.[n]?.cur ?? "", max: m.res?.[n]?.max ?? "" })),
       stats: L.stats.map(n => ({ name: n, value: m.stats?.[n] ?? "", max: L.statMax ? (m.statMax?.[n] ?? "") : "" })), conds: m.conds || [],
       slots: L.slots?.n ? slotCells(m, L).map(x => ({ i: x.i + 1, kind: x.kind, text: x.kind === "cont" ? x.of.t : x.kind === "item" ? x.s.t + (x.s.b ? " (bulky)" : "") : "" })) : null,
       text: L.fields.map(f => ({ name: f, body: m.text?.[f] || "" })).filter(x => x.body),
+      acts: phoneActions(m, c, L),
     })),
     poll: p ? { id: p.id, q: p.q, opts: pollCounts(p).map(o => ({ text: o.text, n: o.n })), open: p.open, mine: Object.fromEntries(Object.entries(p.phone || {}).map(([k, v]) => [k, v.idx])) } : null,
     turn: cb?.active && cb.showOnStream ? { round: cb.round, list: cb.list.filter(x => !x.hidden).map((x, i) => ({ name: x.name, color: x.color, current: i === cb.turn, pc: x.kind === "pc" || !!x.ref })) } : null,
@@ -50,13 +52,15 @@ function act(a) {
   const who = m.character || m.player, back = r => T()?.to(m.id, "result", { total: shownTotal(r), label: r.label, expr: r.expr, crit: r.crit, fumble: r.fumble, note: critLabel(r, t), breakdown: breakdown(r) });
   if (a.type === "check") {
     const v = parseInt(m.stats?.[a.stat]); if (isNaN(v)) return T()?.to(m.id, "result", { error: t("{stat} has no number yet", { stat: a.stat }) });
-    const L = sheetLayout(c); let expr = (L.roll || "1d20+{value}").replace(/\{value\}/g, v).replace(/\+-/g, "-");
-    App.roll(expr, a.stat, { who, onResult: back }); return;
+    const L = sheetLayout(c), base = (L.roll || "1d20+{value}").replace(/\{value\}/g, v).replace(/\+-/g, "-"), adv = a.adv > 0 ? 1 : a.adv < 0 ? -1 : 0, expr = withAdv(base, adv, L);
+    App.roll(expr, a.stat + (expr !== base ? (adv > 0 ? " (advantage)" : " (disadvantage)") : ""), { who, onResult: back }); return;
   }
   if (a.type === "roll") {
     try { parseRoll(a.expr); } catch (e) { return T()?.to(m.id, "result", { error: e.message }); }
     App.roll(a.expr, a.label || "", { who, onResult: back }); return;
   }
+  // a use or a spell slot ticked on the phone
+  if ((a.type === "use" || a.type === "slot") && phoneUse(m, a)) { save(); App.refreshAll(); return; }
   if (a.type === "hp" && prefs().hp !== false) {
     const r = (m.res ||= {})[a.res] ||= { cur: "", max: "" };
     r.cur = (Number(r.cur) || 0) + Number(a.delta || 0); if (r.max !== "" && r.cur > Number(r.max)) r.cur = Number(r.max);
