@@ -59,7 +59,7 @@ export async function libraryModal(App, { tab = "creatures", onAdd } = {}) {
       <div class="mode-seg" id="lbTabs"></div><input type="search" id="lbQ" placeholder="Search" style="width:150px"></div>
     <div class="lib-list" id="lbList"></div>
     <p class="md-help" id="lbFoot" style="margin:0"></p><p class="md-help" style="margin:0"><a href="#" id="lbLegal">Legal & credits</a> lists every source, license and trademark.</p>
-    <div class="foot"><button class="btn" id="lbAll">${icon("plus")} Add all</button><div style="flex:1"></div><button class="btn primary" data-x>Done</button></div>`, (m, close) => {
+    <div class="foot"><button class="btn" id="lbAll">${icon("plus")} Add all</button><button class="btn ghost" id="lbAurora" title="Add spells, creatures and items from Aurora Builder .xml files on your computer">Import Aurora files…</button><div style="flex:1"></div><button class="btn primary" data-x>Done</button></div>`, (m, close) => {
     $("#lbSys", m).value = st.sys;
     const draw = () => {
       const L = lib[st.sys], kinds = { creatures: "Creatures", spells: L.label };
@@ -80,6 +80,7 @@ export async function libraryModal(App, { tab = "creatures", onAdd } = {}) {
     $("#lbSys", m).onchange = e => { st.sys = e.target.value; draw(); };
     $("#lbQ", m).oninput = e => { st.q = e.target.value.toLowerCase(); draw(); };
     $("[data-x]", m).onclick = close;
+    $("#lbAurora", m).onclick = async () => { close(); (await import("./aurora.js")).auroraModal(App, { onAdd: () => onAdd?.(st.tab) }); };
     $("#lbLegal", m).onclick = e => { e.preventDefault(); close(); App.legalModal?.(); };
     draw();
   });

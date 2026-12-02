@@ -55,7 +55,7 @@ The **GM remote** is your own secret link (not the players' one). Scan its QR co
 
 Pick your game when you create a campaign and the Codex sets up the dice rules, the party sheet, the bestiary's stat block, quick rolls and the genre (generators, sounds, look). Change systems later in *Settings → Game & rules*, or just borrow a sheet in *Party → Sheet layout → Start from a system*. Everything stays editable.
 
-Each system also has a **Library**: ready-made creatures for the Bestiary (with clickable attack and damage rolls) and spells, powers or gear for the Codex, about 300 entries in all. Tick *Fill from the library* when you create the campaign, or open it later from the book button in the Bestiary and the Codex. Write `` `8d6` `` in any Codex page and it becomes a roll button.
+Each system also has a **Library**: ready-made creatures for the Bestiary (with clickable attack and damage rolls) and spells, powers or gear for the Codex, about 300 entries in all. Tick *Fill from the library* when you create the campaign, or open it later from the book button in the Bestiary and the Codex. Write `` `8d6` `` in any Codex page and it becomes a roll button. Have your own content in Aurora Builder files? *Library → Import Aurora files* reads `.xml` files from your computer: spells and items into the Codex, companions and monsters into the Bestiary (with attack and damage rolls), races, classes, feats and backgrounds as Codex pages.
 
 Where the entries come from:
 
