@@ -187,7 +187,7 @@ Drag a creature from the Bestiary into Combat, Tonight or onto the Map (hover ov
 </tr>
 <tr>
 <td valign="top"><img src="docs/media/turkish.jpg" alt="The combat tracker with the GM interface in Turkish"><br><b>Türkçe.</b> The GM interface can be in Turkish (<i>Settings → General</i>), and so can everything players see (phones, the stream window, Discord) with <i>Players' language</i>. Your own notes and names are never touched.</td>
-<td valign="top"><img src="docs/media/packs.jpg" alt="Making a homebrew pack"><br><b>Homebrew packs.</b> Share your sheet layout and dice rules, monsters, spells, tables, custom dice and Codex pages as one <code>.codexpack</code> file with the pictures inside. Opening one shows what's in it and adds only what you don't already have.</td>
+<td valign="top"><img src="docs/media/packs.jpg" alt="Making a homebrew pack"><br><b>Homebrew packs.</b> Share your sheet layout and dice rules, monsters, spells, tables, custom dice, Codex pages and even whole characters as one <code>.codexpack</code> file with the pictures inside. Opening one shows what's in it and adds only what you don't already have; a character with the same name gets the new sheet and keeps their player, portrait and journal.</td>
 </tr>
 </table>
 
