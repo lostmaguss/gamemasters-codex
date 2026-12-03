@@ -124,6 +124,11 @@ const pips = (n, used, attr) => `<span class="pips">${Array.from({ length: n }, 
 const ord = n => n + ({ 1: "st", 2: "nd", 3: "rd" }[n] || "th");
 // a little Markdown for spell text: dice become roll buttons
 const mini = (s, label) => esc(s).replace(/`([^`]+)`/g, (m, x) => /^\d*d(\d+|F|%)/i.test(x) ? `<button class="chip" data-roll="${esc(x)}" data-label="${esc(label)}">${x}</button>` : `<code>${x}</code>`);
+function invView(m) {
+  const I = m.inv; if (!I) return "";
+  return `<div class="card"><div class="inv-top">${I.ac != null ? `<div class="acb" title="${esc(I.acParts)}"><small>AC</small><b>${I.ac}</b></div>` : ""}<div><div class="eyebrow">${t("Equipment")}</div><div class="as">${I.lb} lb${I.cap ? ` / ${I.cap}` : ""}${I.coins ? ` · ${esc(I.coins)}` : ""}</div></div></div>
+    <ul class="pinv">${I.items.map(x => `<li class="${x.eq ? "worn" : ""}"><span class="pk">${x.eq ? "✓" : ""}</span><span class="pn">${esc(x.name)}${x.qty > 1 ? ` <i>×${x.qty}</i>` : ""}${x.att ? ` <em>${t("attuned")}</em>` : ""}</span><span class="pd">${esc(x.sub)}</span></li>`).join("")}</ul></div>`;
+}
 function actsView(m) {
   const A = m.acts; if (!A || (!A.items.length && !A.slots?.length)) return "";
   const slots = A.slots?.length ? `<div class="card"><div class="eyebrow" style="margin-bottom:8px">${t("Spell slots")}</div><div class="slotrow">${A.slots.map(s => `<span><b>${ord(s.lv)}</b>${pips(s.max, s.used, `data-slot="${s.lv}"`)}</span>`).join("")}</div></div>` : "";
@@ -142,6 +147,7 @@ function meView(P, m) {
       <div class="stats">${m.stats.map(s => `<button data-stat="${esc(s.name)}"><small>${esc(s.name)}</small><b>${esc(s.value === "" ? "–" : s.value)}${s.max !== "" && s.max != null ? `<em class="smax">/${esc(s.max)}</em>` : ""}</b></button>`).join("")}</div>
       <div class="rollrow"><input id="expr" placeholder="2d6+1" inputmode="text" autocomplete="off" spellcheck="false"><button class="btn primary big" id="rollGo">${t("Roll")}</button></div></div>
     ${actsView(m)}
+    ${invView(m)}
     ${m.slots ? `<div class="card"><div class="eyebrow" style="margin-bottom:8px">${t("Inventory")} · ${m.slots.filter(x => x.kind !== "empty").length}/${m.slots.length}</div><ol class="pslots">${m.slots.map(x => `<li class="${esc(x.kind)}"><span>${x.i}</span>${x.kind === "fatigue" ? `<b>${t("Fatigue")}</b>` : x.kind === "cont" ? `<i>↳ ${esc(x.text)}</i>` : esc(x.text) || "–"}</li>`).join("")}</ol></div>` : ""}
     ${m.text.map(x => `<div class="card"><div class="eyebrow" style="margin-bottom:6px">${esc(x.name)}</div><div class="txt">${esc(x.body)}</div></div>`).join("")}`;
 }

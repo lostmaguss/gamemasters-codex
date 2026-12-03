@@ -2,6 +2,8 @@
 // The GM's own screens have their own language setting (deski18n.js). Add a language by adding a dictionary below.
 const TR = {
   // phone
+  "Equipment": "Ekipman",
+  "attuned": "bağlı",
   "Disadvantage": "Dezavantaj",
   "Normal": "Normal",
   "Advantage": "Avantaj",

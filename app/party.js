@@ -7,6 +7,7 @@ import { Stage } from "./bridge.js";
 import { shrinkImage } from "./board.js";
 import { renderStash } from "./stash.js";
 import { kitFor } from "./kits.js";
+import { invHtml, bindInv, defaultEquip, equipOn } from "./inventory.js";
 import { actionsHtml, bindActions, withAdv, actionTabs, hasSpellSlots, defaultActionTabs, defaultSpellSlots } from "./actions.js";
 
 const PALETTE = ["#d9776f", "#a98fb6", "#8fb07f", "#7fa8bd", "#d4a54a", "#e08a55", "#cfc8bf"];
@@ -83,6 +84,7 @@ export function createParty(el, App) {
       <div class="conds-row">${(m.conds || []).map((k, i) => `<button class="cond" data-cond="${i}" title="Remove">${esc(k)}</button>`).join("")}<input type="text" class="cond-in" placeholder="+ condition" aria-label="Add condition"></div>
       ${slotsHtml(m, L)}
       ${actionsHtml(m, L)}
+      ${invHtml(m, L)}
       <div class="tabs-row">${L.fields.map((f, i) => `<button class="${(m._tab ?? 0) === i ? "on" : ""}" data-tab="${i}">${esc(f)}</button>`).join("")}</div>
       <textarea class="ctext" rows="5" data-field="${esc(L.fields[m._tab ?? 0] || "Notes")}" placeholder="${esc(L.fields[m._tab ?? 0] || "Notes")}">${esc(m.text?.[L.fields[m._tab ?? 0]] || "")}</textarea>
     </article>`;
@@ -173,6 +175,7 @@ export function createParty(el, App) {
     });
     bindSlots(card, m, L);
     bindActions(card, m, L, App, render, pushParty);
+    bindInv(card, m, L, App, render, pushParty);
     $$("[data-stat]", card).forEach(b => b.onclick = e => {
       const v = m.stats?.[b.dataset.stat]; const num = parseInt(v);
       if (isNaN(num)) return toast(`Give ${b.dataset.stat} a number first`);
@@ -202,13 +205,14 @@ export function createParty(el, App) {
       <label class="f"><span>Stat roll</span><input type="text" id="lRoll" class="mono" value="${esc(L.roll)}"></label>
       <div class="grid3" style="grid-template-columns:160px 1fr;align-items:end"><label class="f"><span>Inventory slots</span><input type="number" id="lSlots" min="0" max="40" value="${L.slots?.n || 0}" title="0 turns the slot grid off"></label>
         <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px"><label class="toggle"><input type="checkbox" id="lMax" ${L.statMax ? "checked" : ""}> Stats have a maximum (they take damage, like Cairn's STR, DEX and WIL)</label>
+        <label class="toggle"><input type="checkbox" id="lEq" ${equipOn(C(), L) ? "checked" : ""}> Equipment list (weight, equipped items, coins; armor class and weapon attacks for D&amp;D 5e)</label>
         <label class="toggle"><input type="checkbox" id="lSp" ${hasSpellSlots(C(), L) ? "checked" : ""}> Spell slots by level (1st to 9th), spent with Cast</label></div></div>
       <label class="f"><span>Start from a system</span><select id="lPre"><option value="">Pick one to fill the layout…</option>${Object.keys(SHEET_PRESETS).map(k => `<option>${esc(k)}</option>`).join("")}</select></label>
       <p class="md-help" style="margin:0"><code>{value}</code> is the stat. Examples: <code>1d20+{value}</code> (add the stat), <code>{value}d6&gt;=5</code> (dice pool, count 5s and 6s), <code>1d100&lt;={value}</code> (roll under the stat), <code>2d6+{value}</code>, <code>4dF+{value}</code> (Fate: results read off the ladder, +2 Fair, +3 Good…). Shift-click a stat for a secret roll. Name a resource <b>HP</b> to link it to the combat tracker.</p>
       <div class="foot"><button class="btn ghost" data-x>Cancel</button><button class="btn primary" data-ok>Save layout</button></div>`, (mm, close) => {
       $("[data-x]", mm).onclick = close;
       let preSlots = L.slots || null;
-      $("#lPre", mm).onchange = e => { const k = e.target.value, P = SHEET_PRESETS[k]; if (!P) return; $("#lS", mm).value = P.stats.join("\n"); $("#lR", mm).value = P.resources.join("\n"); $("#lF", mm).value = P.fields.join("\n"); $("#lRoll", mm).value = P.roll; preSlots = P.slots || null; $("#lSlots", mm).value = P.slots?.n || 0; $("#lMax", mm).checked = !!P.statMax; { const id = SYSTEMS.find(x => x.name === k)?.id; $("#lA", mm).value = defaultActionTabs(id).join("\n"); $("#lSp", mm).checked = defaultSpellSlots(id); } toast(`${k} layout filled in. Save to use it`); };
+      $("#lPre", mm).onchange = e => { const k = e.target.value, P = SHEET_PRESETS[k]; if (!P) return; $("#lS", mm).value = P.stats.join("\n"); $("#lR", mm).value = P.resources.join("\n"); $("#lF", mm).value = P.fields.join("\n"); $("#lRoll", mm).value = P.roll; preSlots = P.slots || null; $("#lSlots", mm).value = P.slots?.n || 0; $("#lMax", mm).checked = !!P.statMax; { const id = SYSTEMS.find(x => x.name === k)?.id; $("#lA", mm).value = defaultActionTabs(id).join("\n"); $("#lSp", mm).checked = defaultSpellSlots(id); $("#lEq", mm).checked = defaultEquip(id) && !P.slots; } toast(`${k} layout filled in. Save to use it`); };
       $("[data-ok]", mm).onclick = () => {
         const lines = id => $(id, mm).value.split("\n").map(s => s.trim()).filter(Boolean);
         Object.assign(L, { stats: lines("#lS"), resources: lines("#lR"), fields: lines("#lF").length ? lines("#lF") : ["Notes"], roll: $("#lRoll", mm).value.trim() || "1d20+{value}" });
@@ -216,7 +220,7 @@ export function createParty(el, App) {
         if (n) L.slots = { n, groups: preSlots?.n === n ? JSON.parse(JSON.stringify(preSlots.groups || [])) : [] }; else delete L.slots;
         if ($("#lMax", mm).checked) L.statMax = true; else delete L.statMax;
         const acts = lines("#lA"); if (acts.length) L.actions = acts; else delete L.actions;
-        L.spellSlots = $("#lSp", mm).checked;
+        L.spellSlots = $("#lSp", mm).checked; L.equipment = $("#lEq", mm).checked;
         save(); close(); render(); App.botConfig?.();
       };
     });

@@ -2,6 +2,7 @@
 // Works for every system: the tabs, the "+5" check roll and advantage all follow the campaign's sheet layout.
 import { $, $$, esc, icon, toast, uid } from "./util.js";
 import { C, save } from "./store.js";
+import { weaponActs } from "./inventory.js";
 
 // action tabs per game system (the Sheet layout can change them)
 const TABS = {
@@ -68,18 +69,20 @@ export function rollsOf(a, c = C(), L = c.sheet || {}) {
   return out;
 }
 export const actsOf = m => (m.acts ||= []);
+// stored entries plus equipped weapons (those live on the item, in the first tab)
+export const allActs = (m, c = C()) => [...weaponActs(m, c), ...actsOf(m)];
 export function slotsOf5(m) { m.spellSlots ||= {}; return m.spellSlots; }
 
 // ---------- the desk sheet ----------
 export function actionsHtml(m, L, c = C()) {
   const tabs = actionTabs(c, L), cur = Math.min(m._atab ?? 0, tabs.length - 1), tab = tabs[cur];
-  const list = actsOf(m).filter(a => (a.tab || tabs[0]) === tab || (!tabs.includes(a.tab) && cur === 0));
+  const list = allActs(m, c).filter(a => (a.tab || tabs[0]) === tab || (!tabs.includes(a.tab) && cur === 0));
   const spellish = /spell|power|discipline|ritual|domain|relic/i.test(tab) || (!tabs.some(t => /spell|power/i.test(t)) && cur === tabs.length - 1);
   const slots = hasSpellSlots(c, L) && spellish ? slotRow(m) : "";
   const advBtns = usesAdv(L) ? `<div class="adv-seg" title="Advantage or disadvantage for the next d20 roll from this sheet">${[[-1, "Dis"], [0, "Normal"], [1, "Adv"]].map(([v, t]) => `<button data-adv="${v}" class="${(m.adv || 0) === v ? "on" : ""}">${t}</button>`).join("")}</div>` : "";
   const textDice = L.fields.some(f => diceIn(m.text?.[f]).length);
   return `<div class="acts">
-    <div class="tabs-row">${tabs.map((t, i) => `<button class="${i === cur ? "on" : ""}" data-atab="${i}">${esc(t)} <span class="n">${actsOf(m).filter(a => (a.tab || tabs[0]) === t || (!tabs.includes(a.tab) && i === 0)).length || ""}</span></button>`).join("")}</div>
+    <div class="tabs-row">${tabs.map((t, i) => `<button class="${i === cur ? "on" : ""}" data-atab="${i}">${esc(t)} <span class="n">${allActs(m, c).filter(a => (a.tab || tabs[0]) === t || (!tabs.includes(a.tab) && i === 0)).length || ""}</span></button>`).join("")}</div>
     <div class="acts-tools">${slots}<span style="flex:1"></span>${advBtns}<button class="btn sm ghost" data-arest title="Refill every use${hasSpellSlots(c, L) ? " and spell slot" : ""}">${hasSpellSlots(c, L) ? "Long rest" : "Refill uses"}</button></div>
     <ul class="act-list">${list.map(a => actRow(a, c, L)).join("") || `<li class="act-empty">Nothing here yet. Type a line below, like Punch arm: 2d8, or link a spell with From Codex.</li>`}</ul>
     <div class="act-add"><input type="text" data-anew placeholder="Add: Waraxe +5, 2d8+3 slashing" aria-label="Add an entry"><button class="btn sm" data-acodex title="Link a spell, item or any Codex page: its dice become buttons">${icon("book")} From Codex</button>${textDice ? `<button class="btn sm ghost" data-afrom title="Make entries from the lines with dice in this character's text tabs">Make buttons from text</button>` : ""}</div>
@@ -96,13 +99,13 @@ function actRow(a, c, L) {
   const cast = hasSpellSlots(c, L) && ln?.level > 0 ? `<button class="btn sm ghost" data-cast="${a.id}" title="Spend a ${ord(ln.level)}-level slot">Cast</button>` : "";
   return `<li class="act" data-act="${a.id}"><div class="act-main"><button class="act-name" data-aopen="${a.id}" title="${ln ? "Read the full text" : "Edit"}">${esc(a.name)}${ln ? ` ${icon("book")}` : ""}</button>${sub ? `<span class="act-sub">${esc(sub)}</span>` : ""}</div>
     <div class="act-rolls">${rolls.map((r, i) => `<button class="rollchip sm ${r.check ? "hit" : ""}" data-aroll="${a.id}" data-k="${i}" title="${esc(r.expr)}">${icon("dice")} ${esc(r.text)}</button>`).join("")}${cast}</div>${uses}
-    <button class="tb" data-aedit="${a.id}" title="Edit">${icon("gear")}</button></li>`;
+    ${a.auto ? `<span class="tb auto" title="From equipment: change it there">${icon("check")}</span>` : `<button class="tb" data-aedit="${a.id}" title="Edit">${icon("gear")}</button>`}</li>`;
 }
 
 export function bindActions(card, m, L, App, render, after = () => {}) {
   const c = C(), tabs = actionTabs(c, L), tab = tabs[Math.min(m._atab ?? 0, tabs.length - 1)], who = m.character || m.player;
   const done = () => { save(); render(); after(); };
-  const find = id => actsOf(m).find(a => a.id === id);
+  const find = id => allActs(m, c).find(a => a.id === id);
   $$("[data-atab]", card).forEach(b => b.onclick = () => { m._atab = +b.dataset.atab; render(); });
   $$("[data-adv]", card).forEach(b => b.onclick = () => { m.adv = +b.dataset.adv; save(); render(); });
   $$("[data-aroll]", card).forEach(b => b.onclick = e => {
@@ -117,7 +120,7 @@ export function bindActions(card, m, L, App, render, after = () => {}) {
     setTimeout(() => card.isConnected ? $("[data-anew]", card)?.focus() : document.querySelector(`[data-m="${m.id}"] [data-anew]`)?.focus(), 30);
   };
   $$("[data-aedit]", card).forEach(b => b.onclick = () => editModal(App, m, find(b.dataset.aedit), L, done));
-  $$("[data-aopen]", card).forEach(b => b.onclick = () => { const a = find(b.dataset.aopen); linked(a, c) ? readModal(App, m, a, L) : editModal(App, m, a, L, done); });
+  $$("[data-aopen]", card).forEach(b => b.onclick = () => { const a = find(b.dataset.aopen); if (a.auto) return card.querySelector(`[data-iedit="${a.inv}"]`)?.click(); linked(a, c) ? readModal(App, m, a, L) : editModal(App, m, a, L, done); });
   $$("[data-use]", card).forEach(b => b.onclick = () => { const a = find(b.dataset.use), i = +b.dataset.i; a.uses.used = i < (a.uses.used || 0) ? i : i + 1; done(); });
   $$("[data-slot5]", card).forEach(b => b.onclick = () => { const s = slotsOf5(m)[b.dataset.slot5], i = +b.dataset.i; s.used = i < s.used ? i : i + 1; done(); });
   $$("[data-cast]", card).forEach(b => b.onclick = () => {
@@ -224,7 +227,7 @@ function codexPicker(App, m, tab, done) {
 const plain = s => String(s || "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/(^|[^*])\*([^*]+)\*/g, "$1$2").replace(/^#{1,3}\s+/gm, "").replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g, "$1");
 export function phoneActions(m, c = C(), L = c.sheet || {}) {
   const tabs = actionTabs(c, L);
-  const items = actsOf(m).map(a => {
+  const items = allActs(m, c).map(a => {
     const ln = linked(a, c);
     return { id: a.id, tab: tabs.includes(a.tab) ? a.tab : tabs[0], name: a.name, sub: [ln?.sub, a.note].filter(Boolean).join(" · "),
       rolls: rollsOf(a, c, L).map(r => ({ text: r.text, expr: r.expr, label: r.label })), uses: a.uses?.max ? { max: a.uses.max, used: a.uses.used || 0 } : null,
@@ -242,19 +245,19 @@ export function phoneUse(m, a) {
 
 // ---------- combat: the acting character's buttons ----------
 export function combatActions(m, c = C()) {
-  const L = c.sheet || {}, list = actsOf(m).filter(a => rollsOf(a, c, L).length);
+  const L = c.sheet || {}, list = allActs(m, c).filter(a => rollsOf(a, c, L).length);
   if (!list.length) return "";
   return `<div class="cb-acts"><span class="eyebrow">${esc(m.character || m.player)}</span>${list.map(a => `<span class="cb-act"><b>${esc(a.name)}</b>${rollsOf(a, c, L).map((r, i) => `<button class="rollchip sm" data-cbroll="${a.id}" data-k="${i}" title="${esc(r.expr)}">${esc(r.text)}</button>`).join("")}</span>`).join("")}</div>`;
 }
 export function bindCombatActions(box, m, App) {
   const c = C(), L = c.sheet || {};
-  $$("[data-cbroll]", box).forEach(b => b.onclick = e => { const a = actsOf(m).find(x => x.id === b.dataset.cbroll), r = rollsOf(a, c, L)[+b.dataset.k]; if (r) App.roll(r.expr, r.label, { secret: e.shiftKey, who: m.character || m.player }); });
+  $$("[data-cbroll]", box).forEach(b => b.onclick = e => { const a = allActs(m, c).find(x => x.id === b.dataset.cbroll), r = rollsOf(a, c, L)[+b.dataset.k]; if (r) App.roll(r.expr, r.label, { secret: e.shiftKey, who: m.character || m.player }); });
 }
 
 // ---------- print ----------
 export function printActions(m, c = C()) {
   const L = c.sheet || {}, tabs = actionTabs(c, L), S = slotsOf5(m);
-  const parts = tabs.map(t => [t, actsOf(m).filter(a => (tabs.includes(a.tab) ? a.tab : tabs[0]) === t)]).filter(([, l]) => l.length);
+  const parts = tabs.map(t => [t, allActs(m, c).filter(a => (tabs.includes(a.tab) ? a.tab : tabs[0]) === t)]).filter(([, l]) => l.length);
   const slots = hasSpellSlots(c, L) ? Object.keys(S).filter(k => S[k]?.max > 0).map(k => `${ord(+k)}: ${"☐".repeat(S[k].max)}`).join("   ") : "";
   if (!parts.length && !slots) return "";
   return parts.map(([t, l]) => `<div class="full"><h2>${esc(t)}</h2><table class="acts-p">${l.map(a => { const ln = linked(a, c); return `<tr><td><b>${esc(a.name)}</b>${a.uses?.max ? ` <span class="eb">${"☐".repeat(a.uses.max)}</span>` : ""}</td><td class="mono">${rollsOf(a, c, L).map(r => esc(r.text)).join(" · ")}</td><td>${esc([ln?.sub, a.note].filter(Boolean).join(" · "))}</td></tr>`; }).join("")}</table></div>`).join("")

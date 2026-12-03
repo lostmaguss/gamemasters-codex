@@ -1334,3 +1334,18 @@ body.tn-focus .checklist { display: block; }
 .sp-lv { display: inline-flex; align-items: center; gap: 3px; } .sp-lv b { font: 600 11px var(--mono); color: var(--dim); margin-right: 2px; }
 .cb-acts { flex-basis: 100%; display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; padding-top: 4px; }
 .cb-act { display: inline-flex; align-items: center; gap: 4px; } .cb-act b { font-size: 13px; margin-right: 2px; }
+
+/* equipment */
+.inv { display: flex; flex-direction: column; gap: 6px; }
+.inv-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.inv-ac b { font: 700 15px var(--display); border: 1.5px solid var(--mc); border-radius: 6px 6px 12px 12px; padding: 1px 8px; }
+.inv-w { font: 600 12px var(--mono); color: var(--dim); } .inv-w.over { color: var(--bad, #d9776f); }
+.coins { display: inline-flex; gap: 4px; } .coins label { display: inline-flex; align-items: center; gap: 2px; } .coins input { width: 42px; height: 24px; padding: 0 4px; text-align: right; font: 500 12px var(--mono); }
+.coins span { font: 600 10px var(--mono); color: var(--faint); text-transform: uppercase; }
+.inv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.inv-it { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto 52px; gap: 8px; align-items: center; padding: 4px 8px; border-radius: 8px; background: var(--surface-2); }
+.inv-it:not(.on) .act-name { color: var(--dim); }
+.eqb { width: 20px; height: 20px; border-radius: 5px; border: 1.5px solid var(--line); background: none; color: var(--bg); font: 700 12px var(--body); padding: 0; cursor: pointer; } .eqb.on { background: var(--mc); border-color: var(--mc); } .eqb.none { border: 0; cursor: default; }
+.qty { display: inline-flex; align-items: center; gap: 2px; } .qty button { width: 20px; height: 20px; border: 0; border-radius: 5px; background: var(--surface-3); color: var(--ink); cursor: pointer; padding: 0; } .qty b { min-width: 20px; text-align: center; font: 600 12px var(--mono); }
+.inv-lb { font-size: 11.5px; color: var(--faint); text-align: right; }
+.act .tb.auto { opacity: .35; display: grid; place-items: center; }

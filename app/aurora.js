@@ -99,12 +99,33 @@ function creature(el, byId, sys) {
     notes: [facts, toMarkdown(el.querySelector(":scope > description"), byId)].filter(Boolean).join("\n\n"), loot: "" };
 }
 
+// weapon, armor and gear numbers, kept with the Codex page so a character sheet can equip the item
+export function itemData(el) {
+  const s = n => set(el, n), at = (n, a) => el.querySelector(`:scope > setters > set[name="${n}"]`)?.getAttribute(a) || "";
+  const type = el.getAttribute("type"), sub = s("type"), sup = el.querySelector(":scope > supports")?.textContent || "";
+  const props = [...sup.matchAll(/WEAPON_PROPERTY_([A-Z_]+)/g)].map(m => m[1].toLowerCase().replace(/_/g, " ").replace("twohanded", "two-handed")).filter(p => !p.startsWith("special"));
+  const kind = type === "Weapon" || (/^weapon/i.test(sub) && type !== "Armor") ? "weapon" : s("armor") === "Shield" || sub === "Shield" ? "shield" : type === "Armor" || /^armor/i.test(sub) ? "armor" : "gear";
+  const d = { kind, category: s("category"), cost: s("cost") && s("cost") !== "0" ? `${s("cost")} ${at("cost", "currency") || "gp"}` : "", lb: parseFloat(at("weight", "lb") || s("weight")) || 0 };
+  if (s("stackable") === "true") d.stack = true;
+  if (s("rarity")) d.rarity = s("rarity");
+  if (s("attunement") === "true") d.attune = true;
+  const enh = parseInt(s("enhancement")); if (enh) d.enh = enh;
+  if (kind === "weapon") Object.assign(d, { damage: s("damage"), dtype: at("damage", "type"), versatile: s("versatile"), range: s("range"), props,
+    ranged: /RANGED/.test(sup) || (!!s("range") && !props.includes("thrown")), martial: /MARTIAL/.test(sup) });
+  if (kind === "armor") Object.assign(d, { ac: parseInt(s("armorClass")) || 0, armor: s("armor").replace(/^ID_INTERNAL_ARMOR_GROUP_.*/, ""), str: parseInt(s("strength")) || 0, stealth: /disadv/i.test(s("stealth")) });
+  if (kind === "shield") d.ac = parseInt(s("armorClass")) || 2;
+  // armor class from worn magic items (ring or cloak of protection)
+  if (kind === "gear") { const b = [...el.querySelectorAll(":scope > rules > stat")].filter(x => /^ac(:|$)/.test(x.getAttribute("name")) && !x.getAttribute("requirements") && /^-?\d+$/.test(x.getAttribute("value") || "")).reduce((a, x) => a + +x.getAttribute("value"), 0); if (b) d.acBonus = b; }
+  for (const k of Object.keys(d)) if (d[k] === "" || (Array.isArray(d[k]) && !d[k].length)) delete d[k];
+  return d;
+}
 function itemNote(el, byId, sysName) {
-  const s = n => set(el, n), type = el.getAttribute("type");
-  const sub = [s("type") || type, s("rarity"), s("attunement") === "true" ? "requires attunement" : ""].filter(Boolean).join(" · ");
-  const facts = [["Cost", s("cost") && `${s("cost")} ${s("currency")}`.trim()], ["Weight", s("weight") && `${s("weight")} lb.`], ["Damage", s("damage") && `${s("damage")} ${s("damageType")}`.trim()],
-    ["Armor Class", s("armorClass") || s("ac")], ["Properties", el.querySelector(":scope > supports")?.textContent.trim()]].filter(([, v]) => v).map(([k, v]) => `**${k}:** ${v}`).join("  \n");
-  return { title: el.getAttribute("name"), cat: "Items", tags: [sysName, sub, el.getAttribute("source")].filter(Boolean).join(", "),
+  const s = n => set(el, n), type = el.getAttribute("type"), d = itemData(el);
+  const sub = [s("type") || (d.kind === "gear" ? s("category") || type : type), s("rarity"), d.attune ? "requires attunement" : ""].filter(Boolean).join(" · ");
+  const facts = [["Cost", d.cost], ["Weight", d.lb && `${d.lb} lb.`], ["Damage", d.damage && `\`${d.damage}\` ${d.dtype || ""}`.trim()], ["Two hands", d.versatile && `\`${d.versatile}\``], ["Range", d.range],
+    ["Properties", d.props?.join(", ")], ["Armor Class", d.kind === "armor" ? `${d.ac}${d.armor ? ` (${d.armor.toLowerCase()})` : ""}` : d.kind === "shield" ? `+${d.ac}` : d.acBonus ? `+${d.acBonus} while worn` : ""],
+    ["Strength", d.str && `${d.str}`], ["Stealth", d.stealth && "disadvantage"]].filter(([, v]) => v).map(([k, v]) => `**${k}:** ${v}`).join("  \n");
+  return { title: el.getAttribute("name"), cat: "Items", tags: [sysName, sub, el.getAttribute("source")].filter(Boolean).join(", "), item: d,
     body: [sub && `*${sub}*`, facts, toMarkdown(el.querySelector(":scope > description"), byId)].filter(Boolean).join("\n\n") };
 }
 
@@ -130,16 +151,18 @@ const onByDefault = t => SPELL.has(t) || CREATURE.has(t) || ITEM.has(t) || OPTIO
 // add the chosen types to the campaign; returns counts
 export function importAurora({ byId, types }, chosen) {
   const c = C(), sys = systemById("dnd5e"), sysName = sys.name;
-  const notes = new Set(c.notes.map(n => `${n.cat}|${String(n.title).toLowerCase()}`)), beasts = new Set(c.bestiary.map(b => String(b.name).toLowerCase()));
-  const out = { notes: 0, creatures: 0, skipped: 0 };
+  const notes = new Map(c.notes.map(n => [`${n.cat}|${String(n.title).toLowerCase()}`, n])), beasts = new Set(c.bestiary.map(b => String(b.name).toLowerCase()));
+  const out = { notes: 0, creatures: 0, skipped: 0, updated: 0 };
   for (const t of chosen) for (const el of types[t] || []) {
     if (CREATURE.has(t)) {
       const k = el.getAttribute("name").toLowerCase(); if (beasts.has(k)) { out.skipped++; continue; }
       c.bestiary.push(creature(el, byId, sys)); beasts.add(k); out.creatures++; continue;
     }
     const n = SPELL.has(t) ? spellNote(el, byId, sysName) : ITEM.has(t) ? itemNote(el, byId, sysName) : optionNote(el, byId, sysName);
-    const k = `${n.cat}|${n.title.toLowerCase()}`; if (notes.has(k)) { out.skipped++; continue; }
-    c.notes.push({ id: uid(), ...n, updated: Date.now() }); notes.add(k); out.notes++;
+    const k = `${n.cat}|${n.title.toLowerCase()}`, old = notes.get(k);
+    // an item imported before 1.40 gets its weapon and armor data, without touching its text
+    if (old) { if (n.item && !old.item) { old.item = n.item; out.updated++; } else out.skipped++; continue; }
+    const fresh = { id: uid(), ...n, updated: Date.now() }; c.notes.push(fresh); notes.set(k, fresh); out.notes++;
   }
   if (out.creatures) for (const k of sys.monster) if (!c.statTemplate.includes(k)) c.statTemplate.push(k);
   save(); return out;
@@ -175,7 +198,7 @@ export function auroraModal(App, { onAdd } = {}) {
       const chosen = $$("[data-t]", m).filter(b => b.checked).map(b => b.dataset.t);
       if (!chosen.length) return toast("Tick at least one type");
       const r = importAurora(data, chosen);
-      toast(`Added ${r.notes} Codex page${r.notes === 1 ? "" : "s"} and ${r.creatures} creature${r.creatures === 1 ? "" : "s"}` + (r.skipped ? ` · ${r.skipped} already there` : ""));
+      toast(`Added ${r.notes} Codex page${r.notes === 1 ? "" : "s"} and ${r.creatures} creature${r.creatures === 1 ? "" : "s"}` + (r.updated ? ` · ${r.updated} item${r.updated === 1 ? "" : "s"} given equipment data` : "") + (r.skipped ? ` · ${r.skipped} already there` : ""));
       onAdd?.(); close();
     };
   });

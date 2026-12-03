@@ -6,6 +6,7 @@ import { parseRoll, breakdown, critLabel, shownTotal } from "./roll.js";
 import { t, getLang } from "./i18n.js";
 import { sheetLayout, slotCells } from "./party.js";
 import { phoneActions, phoneUse, withAdv } from "./actions.js";
+import { phoneInv } from "./inventory.js";
 import { stashSummary } from "./stash.js";
 import { pollCounts } from "./poll.js";
 
@@ -25,7 +26,7 @@ function state() {
       stats: L.stats.map(n => ({ name: n, value: m.stats?.[n] ?? "", max: L.statMax ? (m.statMax?.[n] ?? "") : "" })), conds: m.conds || [],
       slots: L.slots?.n ? slotCells(m, L).map(x => ({ i: x.i + 1, kind: x.kind, text: x.kind === "cont" ? x.of.t : x.kind === "item" ? x.s.t + (x.s.b ? " (bulky)" : "") : "" })) : null,
       text: L.fields.map(f => ({ name: f, body: m.text?.[f] || "" })).filter(x => x.body),
-      acts: phoneActions(m, c, L),
+      acts: phoneActions(m, c, L), inv: phoneInv(m, c, L),
     })),
     poll: p ? { id: p.id, q: p.q, opts: pollCounts(p).map(o => ({ text: o.text, n: o.n })), open: p.open, mine: Object.fromEntries(Object.entries(p.phone || {}).map(([k, v]) => [k, v.idx])) } : null,
     turn: cb?.active && cb.showOnStream ? { round: cb.round, list: cb.list.filter(x => !x.hidden).map((x, i) => ({ name: x.name, color: x.color, current: i === cb.turn, pc: x.kind === "pc" || !!x.ref })) } : null,
